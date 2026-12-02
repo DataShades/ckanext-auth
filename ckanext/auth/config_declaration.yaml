@@ -19,10 +19,10 @@ groups:
         description: Subject of the email with confirmation code.
 
       - key: ckanext.auth.2fa_email_interval
-        default: 600
+        default: 120
         editable: true
         type: int
-        description: TTL for the authentication code sent via email in seconds. Default is 10 minutes.
+        description: The default TOTP window for email authentication codes is 120 seconds. Higher values are capped at 120 seconds.
 
       - key: ckanext.auth.2fa_login_timeout
         default: 900

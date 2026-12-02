@@ -11,6 +11,7 @@ CONF_2FA_EMAIL_INTERVAL = "ckanext.auth.2fa_email_interval"
 CONF_2FA_LOGIN_TIMEOUT = "ckanext.auth.2fa_login_timeout"
 CONF_2FA_MAX_ATTEMPTS = "ckanext.auth.2fa_login_max_attempts"
 CONF_2FA_DEV_MODE = "ckanext.auth.2fa_dev_mode"
+MAX_2FA_EMAIL_INTERVAL = 120
 
 CONF_PASSKEY_ENABLED = "ckanext.auth.passkey_enabled"
 CONF_PASSKEY_RP_NAME = "ckanext.auth.passkey_rp_name"
@@ -42,7 +43,10 @@ def is_totp_2fa_enabled() -> bool:
 
 
 def get_2fa_email_interval() -> int:
-    return int(tk.config[CONF_2FA_EMAIL_INTERVAL])
+    interval = int(tk.config[CONF_2FA_EMAIL_INTERVAL])
+    if interval <= 0:
+        raise ValueError(f"{CONF_2FA_EMAIL_INTERVAL} must be a positive number of seconds")
+    return min(interval, MAX_2FA_EMAIL_INTERVAL)
 
 
 def get_2fa_login_timeout() -> int:

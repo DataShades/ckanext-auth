@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import cast
 from urllib import parse
 
+import pyotp
 import pytest
 
 import ckan.plugins.toolkit as tk
 
+from ckanext.auth import config as auth_config
 from ckanext.auth.model import AuthPasskey, UserSecret
 
 CODE_LENGTH = 6
@@ -59,6 +62,37 @@ class TestUserSecretModel:
         assert code
         assert len(code) == CODE_LENGTH
         assert code.isdigit()
+
+    def test_email_code_uses_capped_interval(self, user, monkeypatch):
+        expected_interval_s = 120
+        fixed_time = datetime(2026, 12, 2, 12, tzinfo=timezone.utc)
+        generated_intervals = []
+        verified_intervals = []
+        monkeypatch.setitem(auth_config.tk.config, auth_config.CONF_2FA_EMAIL_INTERVAL, 600)
+        monkeypatch.setattr(auth_config, "is_totp_2fa_enabled", lambda: False)
+
+        def fixed_now(totp):
+            generated_intervals.append(totp.interval)
+            return totp.at(fixed_time)
+
+        verify = pyotp.TOTP.verify
+
+        def fixed_verify(totp, code, for_time=None, valid_window=0):
+            verified_intervals.append(totp.interval)
+            return verify(totp, code, for_time=fixed_time, valid_window=valid_window)
+
+        monkeypatch.setattr(pyotp.TOTP, "now", fixed_now)
+        monkeypatch.setattr(pyotp.TOTP, "verify", fixed_verify)
+        secret = UserSecret.create_for_user(user["name"])
+
+        code = secret.get_code()
+        interval_s = auth_config.get_2fa_email_interval()
+
+        assert interval_s == expected_interval_s
+        assert code == pyotp.TOTP(secret.secret, interval=expected_interval_s).at(fixed_time)
+        assert secret.check_code(code)
+        assert generated_intervals == [expected_interval_s]
+        assert verified_intervals == [expected_interval_s]
 
     def test_check_code(self, user):
         secret = UserSecret.create_for_user(user["name"])

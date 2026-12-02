@@ -27,9 +27,9 @@ fields:
         label: Authenticator app
 
   - field_name: ckanext.auth.2fa_email_interval
-    label: Email authentication code TTL
-    help_text: TTL for the authentication code sent via email in seconds
-    validators: default(600) int_validator
+    label: Email authentication code window
+    help_text: The default TOTP window for email authentication codes is 120 seconds. Higher values are capped at 120 seconds.
+    validators: default(120) int_validator
     input_type: number
 
   - field_name: ckanext.auth.2fa_login_timeout

@@ -5,6 +5,7 @@ import pyotp
 import pytest
 from flask import Flask, Response, jsonify
 
+from ckanext.auth import config as auth_config
 from ckanext.auth import middleware
 from ckanext.auth.model import UserSecret
 
@@ -16,7 +17,7 @@ def otp_logging_app(monkeypatch, caplog):
     caplog.set_level(logging.INFO, logger=middleware.log.name)
     monkeypatch.setattr(middleware.log, "disabled", False)
     monkeypatch.setattr(middleware.auth_config, "is_email_2fa_enabled", lambda: True)
-    monkeypatch.setattr(middleware.auth_config, "get_2fa_email_interval", lambda: 600)
+    monkeypatch.setitem(auth_config.tk.config, auth_config.CONF_2FA_EMAIL_INTERVAL, 600)
     user = type("User", (), {"name": "alice"})()
     monkeypatch.setattr(middleware.utils, "get_user_by_username_or_email", lambda login: user)
 
@@ -54,9 +55,9 @@ def test_send_and_wrapped_verify_log_metadata_without_secrets(otp_logging_app, m
     send_record = next(line for line in records if "event=send" in line)
     verify_record = next(line for line in records if "event=verify" in line)
     assert "event=send username=alice outcome=sent status=200 request_time=" in send_record
-    assert "interval_s=600" in send_record
+    assert "interval_s=120" in send_record
     assert "event=verify username=alice outcome=invalid status=200 request_time=" in verify_record
-    assert "interval_s=600 previous_window_match=true" in verify_record
+    assert "interval_s=120 previous_window_match=true" in verify_record
     assert "alice@example.test" not in caplog.text
     assert code not in caplog.text
 
@@ -75,7 +76,9 @@ def test_send_and_wrapped_verify_log_metadata_without_secrets(otp_logging_app, m
 
 
 def test_previous_window_diagnostic_is_read_only_and_boundary_safe(monkeypatch):
-    interval_s = 600
+    configured_interval_s = 600
+    interval_s = 120
+    monkeypatch.setitem(auth_config.tk.config, auth_config.CONF_2FA_EMAIL_INTERVAL, configured_interval_s)
     secret = pyotp.random_base32()
     stored_secret = type("StoredSecret", (), {"secret": secret})()
     lookups = []
